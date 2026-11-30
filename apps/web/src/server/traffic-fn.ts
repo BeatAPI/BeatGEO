@@ -6,12 +6,19 @@ import { beginGaOAuth, GA_COOKIE, gaClient } from "./ga-oauth-core";
 import { beginGoogleOAuth, GOOGLE_COOKIE, sharedGoogleClient } from "./google-oauth-core";
 import { beginGscOAuth, GSC_COOKIE, gscClient } from "./gsc-oauth-core";
 import {
+	connectBing,
+	connectCloudflare,
+	disconnectBing,
+	disconnectCloudflare,
 	disconnectGa,
 	disconnectGsc,
 	gaProperties,
 	gscProperties,
 	importCrawlTraffic,
+	inspectGscPage,
 	readTraffic,
+	syncBing,
+	syncCloudflare,
 	syncGa,
 	syncGsc,
 	trafficReturnTo,
@@ -140,4 +147,59 @@ export const importCrawlsFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
 		return importCrawlTraffic(data.brandId, data.content, data.format);
+	});
+export const inspectGscUrlFn = createServerFn({ method: "POST" })
+	.validator(brandInput.extend({ url: z.string().min(1).max(2048) }))
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		return inspectGscPage(data.brandId, data.url);
+	});
+export const connectCloudflareFn = createServerFn({ method: "POST" })
+	.validator(
+		brandInput.extend({
+			token: z.string().min(1).max(512),
+			zoneName: z.string().max(253).optional(),
+			days: z.number().int().min(1).max(30).optional(),
+		}),
+	)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		return connectCloudflare(data.brandId, data.token, data.zoneName, data.days);
+	});
+export const syncCloudflareFn = createServerFn({ method: "POST" })
+	.validator(brandInput.extend({ days: z.number().int().min(1).max(30).optional() }))
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		return syncCloudflare(data.brandId, data.days);
+	});
+export const disconnectCloudflareFn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		await disconnectCloudflare(data.brandId);
+		return { disconnected: true };
+	});
+export const connectBingFn = createServerFn({ method: "POST" })
+	.validator(
+		brandInput.extend({
+			apiKey: z.string().min(1).max(512),
+			siteUrl: z.string().max(2048).optional(),
+		}),
+	)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		return connectBing(data.brandId, data.apiKey, data.siteUrl);
+	});
+export const syncBingFn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		return syncBing(data.brandId);
+	});
+export const disconnectBingFn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		await disconnectBing(data.brandId);
+		return { disconnected: true };
 	});

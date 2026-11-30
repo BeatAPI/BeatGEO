@@ -59,9 +59,19 @@ export interface PublicPage {
 	body: string;
 	contentType: string;
 	robots: string;
+	server?: string;
+	cfMitigated?: string;
 }
 
-async function requestPage(url: URL, signal: AbortSignal): Promise<PublicPage & { location?: string }> {
+export interface FetchPublicPageOptions {
+	userAgent?: string;
+}
+
+async function requestPage(
+	url: URL,
+	signal: AbortSignal,
+	options?: FetchPublicPageOptions,
+): Promise<PublicPage & { location?: string }> {
 	const host = url.hostname.replace(/^\[|\]$/g, "");
 	const records = await Promise.race([
 		lookup(host, { all: true }),
@@ -82,7 +92,7 @@ async function requestPage(url: URL, signal: AbortSignal): Promise<PublicPage & 
 				agent: false,
 				family: address.family,
 				headers: {
-					"User-Agent": "BeatGEO-SiteCheck/1.0",
+					"User-Agent": options?.userAgent || "BeatGEO-SiteCheck/1.0",
 					Accept: "text/html,text/plain,application/xml,text/xml",
 					"Accept-Encoding": "identity",
 				},
@@ -109,6 +119,8 @@ async function requestPage(url: URL, signal: AbortSignal): Promise<PublicPage & 
 						body: Buffer.concat(chunks).toString("utf8"),
 						contentType: response.headers["content-type"] ?? "",
 						robots: String(response.headers["x-robots-tag"] ?? ""),
+						server: String(response.headers.server ?? ""),
+						cfMitigated: String(response.headers["cf-mitigated"] ?? ""),
 						location: response.headers.location,
 					});
 				});
@@ -119,11 +131,11 @@ async function requestPage(url: URL, signal: AbortSignal): Promise<PublicPage & 
 	});
 }
 
-export async function fetchPublicPage(value: string): Promise<PublicPage> {
+export async function fetchPublicPage(value: string, options?: FetchPublicPageOptions): Promise<PublicPage> {
 	let url = publicUrl(value);
 	const signal = AbortSignal.timeout(15_000);
 	for (let redirects = 0; redirects <= 3; redirects++) {
-		const page = await requestPage(url, signal);
+		const page = await requestPage(url, signal, options);
 		if (page.status < 300 || page.status >= 400 || !page.location) return page;
 		url = publicUrl(new URL(page.location, url).href);
 	}

@@ -1,13 +1,53 @@
 import { brandLinkParams } from "@workspace/lib/app-urls";
 import { db } from "@workspace/lib/db/db";
 import { analysisEvidence, brandDataSources, brands, organization } from "@workspace/lib/db/schema";
+import { decryptSecret, encryptSecret, getKeyring } from "@workspace/lib/secrets";
+import { fetchBingWebmaster, normalizeBingSiteUrl } from "@workspace/lib/traffic/bing";
+import { fetchCloudflareBots } from "@workspace/lib/traffic/cloudflare";
 import { analyzeCrawls, siteHostname } from "@workspace/lib/traffic/crawls";
 import { fetchGa, fetchGaPerformance, type GaSummary, gaProperty, listGaProperties } from "@workspace/lib/traffic/ga";
-import { fetchGscAnalysis, listGscProperties } from "@workspace/lib/traffic/gsc";
+import { fetchGscAnalysis, inspectGscUrl, listGscProperties } from "@workspace/lib/traffic/gsc";
 import { and, eq, sql } from "drizzle-orm";
 import { type GaTokens, gaClient, sealGa, usableGaTokens } from "./ga-oauth-core";
 import type { GoogleGrant } from "./google-oauth-core";
 import { type GscTokens, sealGsc, usableGscTokens } from "./gsc-oauth-core";
+
+function trafficKeyring() {
+	const keys = getKeyring();
+	if (!keys) throw new Error("The workspace encryption key is required to store data source credentials.");
+	return keys;
+}
+
+async function sealSourceSecret(kind: "cloudflare" | "bing", brandId: string, value: string) {
+	return encryptSecret(JSON.stringify({ secret: value }), {
+		key: trafficKeyring().primary,
+		aad: `${kind}:${brandId}`,
+	});
+}
+
+async function openSourceSecret(kind: "cloudflare" | "bing", brandId: string, encrypted: string): Promise<string> {
+	const parsed = JSON.parse(
+		await decryptSecret(encrypted, { keyring: trafficKeyring(), aad: `${kind}:${brandId}` }),
+	) as {
+		secret?: string;
+	};
+	if (!parsed?.secret) throw new Error("Stored data source credentials could not be read. Reconnect this source.");
+	return parsed.secret;
+}
+
+function ownedHosts(brand: { website: string; additionalDomains?: string[] | null }) {
+	return [brand.website, ...(brand.additionalDomains ?? [])].map(brandHostname);
+}
+
+function hostMatchesBrand(candidateHost: string, hosts: string[]) {
+	const normalized = candidateHost.toLowerCase().replace(/\.$/, "");
+	if (!normalized || !normalized.includes(".")) return false;
+	return hosts.some((host) => {
+		const base = host.toLowerCase().replace(/\.$/, "");
+		const apex = base.startsWith("www.") && base.slice(4).includes(".") ? base.slice(4) : base;
+		return normalized === base || normalized === apex || normalized.endsWith(`.${apex}`);
+	});
+}
 
 function sourceWhere(brandId: string, kind: string) {
 	return and(eq(brandDataSources.brandId, brandId), eq(brandDataSources.kind, kind));
@@ -45,6 +85,8 @@ export async function readTraffic(brandId: string) {
 		ga: rows.find((r) => r.kind === "ga") ?? null,
 		gsc: rows.find((r) => r.kind === "gsc") ?? null,
 		crawls: rows.find((r) => r.kind === "crawls") ?? null,
+		cloudflare: rows.find((r) => r.kind === "cloudflare") ?? null,
+		bing: rows.find((r) => r.kind === "bing") ?? null,
 	};
 }
 type TrafficTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -213,7 +255,7 @@ export async function syncGsc(brandId: string, property?: string) {
 			siteUrl: selected,
 			startDate: date(31),
 			endDate: date(4),
-			fetchImpl: boundedGoogleFetch(56),
+			fetchImpl: boundedGoogleFetch(64),
 		});
 		await tx
 			.update(brandDataSources)
@@ -228,9 +270,166 @@ export async function syncGsc(brandId: string, property?: string) {
 		return snapshot;
 	});
 }
+export async function inspectGscPage(brandId: string, inspectionUrl: string) {
+	return withGsc(brandId, async (tx, row) => {
+		const tokens = await usableGscTokens(row.encryptedCredentials!, brandId);
+		const selected = row.config?.property?.id;
+		if (!selected) throw new Error("Choose a Search Console property first.");
+		const brand = await trafficBrand(brandId);
+		let parsed: URL;
+		try {
+			parsed = new URL(inspectionUrl.trim());
+		} catch {
+			throw new Error("Enter a valid HTTP or HTTPS URL to inspect.");
+		}
+		if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.port)
+			throw new Error("Enter a valid HTTP or HTTPS URL without credentials or a custom port.");
+		parsed.hash = "";
+		const targetHost = brandHostname(parsed.origin);
+		if (!hostMatchesBrand(targetHost, ownedHosts(brand)))
+			throw new Error("Inspect a URL on a hostname saved in this brand's settings.");
+		const result = await inspectGscUrl({
+			token: tokens.accessToken,
+			siteUrl: selected,
+			inspectionUrl: parsed.href,
+			fetchImpl: boundedGoogleFetch(4),
+		});
+		await tx
+			.update(brandDataSources)
+			.set({ encryptedCredentials: await sealGsc(tokens, brandId) })
+			.where(sourceWhere(brandId, "gsc"));
+		return result;
+	});
+}
 export async function disconnectGsc(brandId: string) {
 	await withGsc(brandId, async (tx) => {
 		await tx.delete(brandDataSources).where(sourceWhere(brandId, "gsc"));
+	});
+}
+export async function connectCloudflare(brandId: string, token: string, zoneNameInput?: string, days = 7) {
+	trafficKeyring();
+	const brand = await trafficBrand(brandId);
+	const site = brandHostname(brand.website);
+	const zoneName = (zoneNameInput?.trim() || site)
+		.toLowerCase()
+		.replace(/^https?:\/\//, "")
+		.replace(/\/.*$/, "");
+	if (!hostMatchesBrand(zoneName, ownedHosts(brand)))
+		throw new Error("Choose a Cloudflare zone matching a hostname saved in this brand.");
+	const summary = await fetchCloudflareBots({ token, zoneName, days });
+	const encryptedCredentials = await sealSourceSecret("cloudflare", brandId, token.trim());
+	await withTrafficLock(brandId, async (tx) =>
+		tx
+			.insert(brandDataSources)
+			.values({
+				brandId,
+				kind: "cloudflare",
+				encryptedCredentials,
+				config: { site, zoneId: summary.zoneId, zoneName: summary.zoneName, days: summary.days },
+				snapshot: summary,
+			})
+			.onConflictDoUpdate({
+				target: [brandDataSources.brandId, brandDataSources.kind],
+				set: {
+					encryptedCredentials,
+					config: { site, zoneId: summary.zoneId, zoneName: summary.zoneName, days: summary.days },
+					snapshot: summary,
+					updatedAt: new Date(),
+				},
+			}),
+	);
+	return summary;
+}
+export async function syncCloudflare(brandId: string, days?: number) {
+	return withTrafficLock(brandId, async (tx) => {
+		const [row] = await tx.select().from(brandDataSources).where(sourceWhere(brandId, "cloudflare"));
+		if (!row?.encryptedCredentials) throw new Error("Connect Cloudflare first.");
+		const token = await openSourceSecret("cloudflare", brandId, row.encryptedCredentials);
+		const brand = await trafficBrand(brandId);
+		const site = brandHostname(brand.website);
+		const zoneName = row.config?.zoneName || site;
+		if (!hostMatchesBrand(zoneName, ownedHosts(brand)))
+			throw new Error("Stored Cloudflare zone no longer matches this brand's domains. Reconnect Cloudflare.");
+		const lookback = days ?? row.config?.days ?? 7;
+		const summary = await fetchCloudflareBots({
+			token,
+			zoneId: row.config?.zoneId,
+			zoneName,
+			days: lookback,
+		});
+		await tx
+			.update(brandDataSources)
+			.set({
+				config: { site, zoneId: summary.zoneId, zoneName: summary.zoneName, days: summary.days },
+				snapshot: summary,
+				updatedAt: new Date(),
+			})
+			.where(sourceWhere(brandId, "cloudflare"));
+		return summary;
+	});
+}
+export async function disconnectCloudflare(brandId: string) {
+	await withTrafficLock(brandId, async (tx) => {
+		await tx.delete(brandDataSources).where(sourceWhere(brandId, "cloudflare"));
+	});
+}
+export async function connectBing(brandId: string, apiKey: string, siteUrlInput?: string) {
+	trafficKeyring();
+	const brand = await trafficBrand(brandId);
+	const site = brandHostname(brand.website);
+	const siteUrl = normalizeBingSiteUrl(siteUrlInput?.trim() || `https://${site}/`);
+	const targetHost = brandHostname(siteUrl);
+	if (!hostMatchesBrand(targetHost, ownedHosts(brand)))
+		throw new Error("Choose a Bing site URL matching a hostname saved in this brand.");
+	const summary = await fetchBingWebmaster({ apiKey, siteUrl });
+	const encryptedCredentials = await sealSourceSecret("bing", brandId, apiKey.trim());
+	await withTrafficLock(brandId, async (tx) =>
+		tx
+			.insert(brandDataSources)
+			.values({
+				brandId,
+				kind: "bing",
+				encryptedCredentials,
+				config: { site, siteUrl: summary.siteUrl },
+				snapshot: summary,
+			})
+			.onConflictDoUpdate({
+				target: [brandDataSources.brandId, brandDataSources.kind],
+				set: {
+					encryptedCredentials,
+					config: { site, siteUrl: summary.siteUrl },
+					snapshot: summary,
+					updatedAt: new Date(),
+				},
+			}),
+	);
+	return summary;
+}
+export async function syncBing(brandId: string) {
+	return withTrafficLock(brandId, async (tx) => {
+		const [row] = await tx.select().from(brandDataSources).where(sourceWhere(brandId, "bing"));
+		if (!row?.encryptedCredentials) throw new Error("Connect Bing Webmaster first.");
+		const apiKey = await openSourceSecret("bing", brandId, row.encryptedCredentials);
+		const brand = await trafficBrand(brandId);
+		const site = brandHostname(brand.website);
+		const siteUrl = row.config?.siteUrl || `https://${site}/`;
+		if (!hostMatchesBrand(brandHostname(siteUrl), ownedHosts(brand)))
+			throw new Error("Stored Bing site URL no longer matches this brand's domains. Reconnect Bing Webmaster.");
+		const summary = await fetchBingWebmaster({ apiKey, siteUrl });
+		await tx
+			.update(brandDataSources)
+			.set({
+				config: { site, siteUrl: summary.siteUrl },
+				snapshot: summary,
+				updatedAt: new Date(),
+			})
+			.where(sourceWhere(brandId, "bing"));
+		return summary;
+	});
+}
+export async function disconnectBing(brandId: string) {
+	await withTrafficLock(brandId, async (tx) => {
+		await tx.delete(brandDataSources).where(sourceWhere(brandId, "bing"));
 	});
 }
 export async function importCrawlTraffic(

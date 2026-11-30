@@ -391,12 +391,18 @@ export const brandDataSources = pgTable(
 		config: jsonb("config").$type<{
 			property?: { id: string; name: string };
 			site: string;
+			siteUrl?: string;
+			zoneId?: string;
+			zoneName?: string;
+			days?: number;
 			aiReport?: Record<string, string | undefined>;
 		}>(),
 		snapshot: jsonb("snapshot").$type<
 			| import("../traffic/ga.mjs").GaSummary
 			| import("../traffic/crawls.mjs").CrawlSummary
 			| import("../traffic/gsc.mjs").GscSummary
+			| import("../traffic/cloudflare.mjs").CloudflareBotsSummary
+			| import("../traffic/bing.mjs").BingSummary
 			| import("../ai-reports").AiReport
 		>(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
