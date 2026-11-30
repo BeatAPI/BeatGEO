@@ -7,7 +7,15 @@ import { LocaleProvider } from "@/lib/i18n";
 import type { TrafficData } from "@/server/traffic-core";
 import samples from "./traffic-data.json";
 
-const empty: TrafficData = { site: "example.com", gaReady: true, ga: null, crawls: null };
+const empty: TrafficData = {
+	site: "example.com",
+	gaReady: true,
+	ga: null,
+	gsc: null,
+	crawls: null,
+	cloudflare: null,
+	bing: null,
+};
 const connected: TrafficData = {
 	...empty,
 	ga: { kind: "ga", connected: true, config: { site: "example.com" }, snapshot: null, updatedAt: new Date() },

@@ -78,6 +78,9 @@ const config: StorybookConfig = {
 						"workspace-fn",
 						"evidence-summary",
 						"site-audit-fn",
+						"connections",
+						"local-navigation",
+						"traffic-fn",
 					].map((module) => ({
 						find: new RegExp(`^@/server/${module}(\\.ts)?$`),
 						replacement: path.resolve(mocksDir, "server-workflow.ts"),

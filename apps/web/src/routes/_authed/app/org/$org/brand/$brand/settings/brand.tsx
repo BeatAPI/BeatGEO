@@ -1,5 +1,5 @@
 import { IconInfoCircle } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { brandSegment, brandSlugPrefix, normalizeSlug } from "@workspace/lib/app-urls";
 import { cleanAndValidateDomain } from "@workspace/lib/citations/domain-categories";
@@ -13,6 +13,7 @@ import { FormSelect } from "@/components/form-select";
 import { SlugField } from "@/components/slug-field";
 import { TagsInput } from "@/components/tags-input";
 import { TrafficSources } from "@/components/traffic-sources";
+import { useBrandId } from "@/hooks/use-brand-id";
 import { useBrand } from "@/hooks/use-brands";
 import { citationKeys } from "@/hooks/use-citations";
 import { dashboardKeys } from "@/hooks/use-dashboard-summary";
@@ -23,6 +24,7 @@ import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { updateBrandFn } from "@/server/brands";
 import { selectLocalWebsiteFn } from "@/server/local-navigation";
+import { getTrafficFn } from "@/server/traffic-fn";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/settings/brand")({
 	staticData: { crumb: "Brand" },
@@ -36,11 +38,25 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/setting
 function BrandSettingsPage() {
 	const t = useT();
 	const organization = useOrganization();
+	const brandId = useBrandId();
 	const params = useBrandParams();
 	const [switchError, setSwitchError] = useState("");
 	const { google } = Route.useSearch();
+	const traffic = useQuery({
+		queryKey: ["traffic", brandId],
+		queryFn: () => getTrafficFn({ data: { brandId } }),
+		retry: false,
+	});
+	const connectedSourcesCount = [
+		traffic.data?.gsc?.connected,
+		traffic.data?.ga?.connected,
+		traffic.data?.bing?.connected,
+		traffic.data?.cloudflare?.connected,
+	].filter(Boolean).length;
 	return (
 		<BrandSetup
+			defaultStep={google ? "sources" : "website"}
+			connectedSourcesCount={connectedSourcesCount}
 			monitoringActions={
 				<div className="flex flex-wrap gap-3">
 					<Link
@@ -64,7 +80,7 @@ function BrandSettingsPage() {
 				<div className="flex flex-wrap items-center gap-3">
 					<FormSelect
 						aria-label={t("Switch website")}
-						className="max-w-52"
+						className="w-44"
 						value={params.brand}
 						onValueChange={async (value) => {
 							const brand = organization.brands.find((brand) => (brand.slug || brand.id) === value);
@@ -100,14 +116,18 @@ function BrandSettingsPage() {
 					<section className="rounded-xl border bg-card p-5 md:p-6">
 						<BrandDetailsForm key={params.brand} />
 					</section>
-					<div className="space-y-3">
-						<h2 className="text-lg font-semibold">Google Search Console · Analytics</h2>
-						<p className="text-sm text-muted-foreground">
-							{t("Optional. Connect Google to add your site's search performance and traffic data.")}
-						</p>
-						<TrafficSources key={params.brand} settingsOnly googleResult={google} />
-					</div>
 				</>
+			}
+			sources={
+				<div className="space-y-3">
+					<h2 className="text-lg font-semibold">{t("Search & traffic data sources")}</h2>
+					<p className="text-sm text-muted-foreground">
+						{t(
+							"Optional. Connect Google Search Console, GA4, Bing Webmaster and Cloudflare crawlers for this website.",
+						)}
+					</p>
+					<TrafficSources key={params.brand} settingsOnly googleResult={google} />
+				</div>
 			}
 		/>
 	);
@@ -311,7 +331,11 @@ function BrandDetailsForm() {
 				</div>
 
 				{error && <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">{error}</div>}
-				{success && <div className="text-sm text-green-600 bg-green-50 p-3 rounded-md">{success}</div>}
+				{success && (
+					<div className="rounded-md border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-400">
+						{t(success)}
+					</div>
+				)}
 
 				<div className="flex gap-2">
 					<Button type="submit" disabled={isSubmitting} className="cursor-pointer">
