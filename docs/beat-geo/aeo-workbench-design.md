@@ -242,7 +242,7 @@ Dashboard 不放虚头巴脑的“GEO 综合健康分”，只放 **4 块直接�
 
 ### 6.1 基于现有 `schema.ts` 的最小增量设计
 
-100% 复用现有 [packages/lib/src/db/schema.ts](file:///Users/zeiki/workspace/code-web-app/BeatGEO/packages/lib/src/db/schema.ts) 中的 `brands`、`prompts`、`competitors`、`prompt_runs`（已有 `webQueries` 字段）、`citations`、`collection_attempts`、`optimization_actions`、`site_audits` 及 `pg-boss` 队列，仅做 **4 处轻量增量扩展**：
+100% 复用现有 [packages/lib/src/db/schema.ts](../../packages/lib/src/db/schema.ts) 中的 `brands`、`prompts`、`competitors`、`prompt_runs`（已有 `webQueries` 字段）、`citations`、`collection_attempts`、`optimization_actions`、`site_audits` 及 `pg-boss` 队列，仅做 **4 处轻量增量扩展**：
 
 | 表名 | 变更类型 | 核心字段与用途 |
 | :--- | :--- | :--- |
