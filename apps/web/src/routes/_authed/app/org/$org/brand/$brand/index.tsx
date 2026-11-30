@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/component
 import { type ReactNode, useEffect } from "react";
 import { FirstCollectionStatus } from "@/components/first-collection-status";
 import { MonitoringStart } from "@/components/monitoring-start";
+import { OverviewPulse } from "@/components/overview-pulse";
 import { PageHeader } from "@/components/page-header";
 import PromptWizard from "@/components/prompt-wizard";
 import { SiteIcon } from "@/components/site-icon";
@@ -399,6 +400,14 @@ function AwaitingFirstEvaluation({ totalPrompts, hasPrompts }: { totalPrompts: n
 					{hasEnabledPrompts ? t("View Your Questions") : hasPrompts ? t("Edit Questions") : t("Set Up Questions")}{" "}
 					<IconArrowRight className="h-4 w-4 ml-1" />
 				</Link>
+				<Link
+					to="/app/org/$org/brand/$brand/opportunities"
+					params={params}
+					hash="website"
+					className={buttonVariants({ variant: "secondary", className: "w-full" })}
+				>
+					{t("Run free AEO website check")} <IconArrowRight className="h-4 w-4 ml-1" />
+				</Link>
 			</div>
 			{hasEnabledPrompts && <FirstCollectionStatus />}
 		</div>
@@ -455,7 +464,10 @@ function useEarlySignalCaption(loading: boolean, totalRuns: number): string | un
 /** Website per brand or competitor name, so the ranking can show each one's icon. */
 function rankingDomainsFor(brand: BrandWithPrompts | undefined): Record<string, string | undefined> {
 	if (!brand) return {};
-	return Object.fromEntries([[brand.name, brand.website], ...brand.competitors.map((c) => [c.name, c.domains[0]])]);
+	return Object.fromEntries([
+		[brand.name, brand.website],
+		...(brand.competitors ?? []).map((c) => [c.name, c.domains[0]]),
+	]);
 }
 
 function BaselineNotice({ totalRuns }: { totalRuns: number }) {
@@ -469,6 +481,16 @@ function BaselineNotice({ totalRuns }: { totalRuns: number }) {
 					{ count: totalRuns, target: EARLY_SIGNAL_RUNS },
 				)}
 			</p>
+		</div>
+	);
+}
+
+function OnboardingShell({ brandId, children }: { brandId: string | undefined; children: ReactNode }) {
+	return (
+		<div className="space-y-6">
+			<MonitoringStart />
+			{brandId && <OverviewPulse brandId={brandId} />}
+			{children}
 		</div>
 	);
 }
@@ -501,27 +523,26 @@ function DashboardPage() {
 
 	if (!isLoadingBrand && !brand?.onboarded) {
 		return (
-			<div>
-				<MonitoringStart />
+			<OnboardingShell brandId={brand?.id}>
 				<ResearchBrandData />
-			</div>
+			</OnboardingShell>
 		);
 	}
 
 	// No runs yet: the dashboard has nothing to plot, so point at what to do next.
 	if (!loadingVisibility && totalRuns === 0) {
 		return (
-			<div>
-				<MonitoringStart />
+			<OnboardingShell brandId={brand?.id}>
 				<AwaitingFirstEvaluation totalPrompts={totalPrompts ?? 0} hasPrompts={(brand?.prompts?.length ?? 0) > 0} />
-			</div>
+			</OnboardingShell>
 		);
 	}
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3">
+			<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4">
 				<PageHeader title={t("Overview")} subtitle={t("How AI answers mention and cite your brand.")} />
+				{brand?.id && <OverviewPulse brandId={brand.id} />}
 				{earlySignal && <BaselineNotice totalRuns={totalRuns} />}
 				<p className="text-xs text-muted-foreground">
 					{t(

@@ -152,18 +152,68 @@ export async function fetchGscAnalysis({ token, siteUrl, startDate, endDate, max
 		return { dimensions, rows, returnedRows: rows.length, limitReached: !exhausted, providerLimited: true };
 	}
 	async function enrich(period) {
-		const [daily, queryPages, dailyPages] = await Promise.all([
+		const [daily, queryPages, dailyPages, countries] = await Promise.all([
 			dataset(period, ["date"]),
 			dataset(period, ["query", "page"]),
 			dataset(period, ["date", "page"]),
+			dataset(period, ["country"]),
 		]);
-		return { ...period, daily, queryPages, dailyPages };
+		return { ...period, daily, queryPages, dailyPages, countries };
 	}
 	const [head, base] = await Promise.all([enrich(current), enrich(previous)]);
 	return {
 		...current,
 		analysis: { schema: "beat-geo/gsc-analysis@1", timezone: "America/Los_Angeles", current: head, previous: base },
 	};
+}
+
+const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
+
+/** Read-only Google URL Inspection for a single URL within an authorized Search Console property. */
+export async function inspectGscUrl({ token, siteUrl, inspectionUrl, fetchImpl = fetch }) {
+	if (typeof inspectionUrl !== "string" || !/^https?:\/\//i.test(inspectionUrl.trim()))
+		throw new Error("Enter a valid HTTP or HTTPS URL to inspect.");
+	const data = await request(URL_INSPECTION_API, token, { inspectionUrl: inspectionUrl.trim(), siteUrl }, fetchImpl);
+	const result = data?.inspectionResult ?? {};
+	const indexStatus = result?.indexStatusResult ?? {};
+	return {
+		schema: "beat-geo/gsc-inspection@1",
+		url: inspectionUrl.trim(),
+		siteUrl,
+		inspectedAt: new Date().toISOString(),
+		verdict: typeof indexStatus.verdict === "string" ? indexStatus.verdict : "VERDICT_UNSPECIFIED",
+		coverageState: typeof indexStatus.coverageState === "string" ? indexStatus.coverageState : "",
+		robotsTxtState: typeof indexStatus.robotsTxtState === "string" ? indexStatus.robotsTxtState : "",
+		indexingState: typeof indexStatus.indexingState === "string" ? indexStatus.indexingState : "",
+		pageFetchState: typeof indexStatus.pageFetchState === "string" ? indexStatus.pageFetchState : "",
+		lastCrawlTime: typeof indexStatus.lastCrawlTime === "string" ? indexStatus.lastCrawlTime : null,
+		googleCanonical: typeof indexStatus.googleCanonical === "string" ? indexStatus.googleCanonical : null,
+		userCanonical: typeof indexStatus.userCanonical === "string" ? indexStatus.userCanonical : null,
+		crawledAs: typeof indexStatus.crawledAs === "string" ? indexStatus.crawledAs : null,
+	};
+}
+
+/** Compare single-key GSC rows across equal periods; missing rows stay null rather than inferred zero. */
+export function compareGscRows(currentRows, previousRows) {
+	const currentMap = new Map((currentRows ?? []).map((row) => [row.keys?.[0] ?? "", row]));
+	const previousMap = new Map((previousRows ?? []).map((row) => [row.keys?.[0] ?? "", row]));
+	const keys = new Set([...currentMap.keys(), ...previousMap.keys()]);
+	keys.delete("");
+	return [...keys].map((key) => {
+		const cur = currentMap.get(key) ?? null;
+		const prev = previousMap.get(key) ?? null;
+		const clicksDelta = cur && prev ? cur.clicks - prev.clicks : null;
+		const impressionsDelta = cur && prev ? cur.impressions - prev.impressions : null;
+		const positionDelta = cur && prev ? Number((cur.position - prev.position).toFixed(1)) : null;
+		return {
+			key,
+			current: cur,
+			previous: prev,
+			clicksDelta,
+			impressionsDelta,
+			positionDelta,
+		};
+	});
 }
 
 function cleanRows(rows, dimensions) {

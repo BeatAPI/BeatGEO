@@ -19,6 +19,9 @@ const snapshot: GscSummary = {
 };
 const meta = {
 	title: "Pages/Search Performance",
+	beforeEach: () => {
+		window.localStorage.setItem("beatgeo.ui-language", "en");
+	},
 	component: GscPanel,
 	args: {
 		settingsOnly: false,
@@ -28,6 +31,8 @@ const meta = {
 			gaReady: true,
 			ga: null,
 			crawls: null,
+			cloudflare: null,
+			bing: null,
 			gsc: {
 				kind: "gsc",
 				connected: true,

@@ -4,7 +4,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FormSelect } from "@/components/form-select";
 import { PageHeader } from "@/components/page-header";
 import { useLocale, useT } from "@/lib/i18n";
@@ -14,6 +14,7 @@ import { GaPerformancePanel } from "./search-performance";
 type Props = {
 	settingsOnly?: boolean;
 	showConnect?: boolean;
+	headerActions?: ReactNode;
 	data: TrafficData;
 	properties: Array<{ id: string; name: string }>;
 	busy: boolean;
@@ -26,6 +27,7 @@ type Props = {
 export function TrafficPanel({
 	showConnect = true,
 	settingsOnly = false,
+	headerActions,
 	data,
 	properties,
 	busy,
@@ -48,6 +50,7 @@ export function TrafficPanel({
 					subtitle={t(
 						"Review acquisition, organic search, AI referrals and crawler requests as separate measurements.",
 					)}
+					actions={headerActions}
 				/>
 			)}
 			{!settingsOnly && performance && <GaPerformancePanel data={performance} />}

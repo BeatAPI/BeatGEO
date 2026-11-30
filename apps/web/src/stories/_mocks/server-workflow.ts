@@ -41,6 +41,22 @@ export const getWorkspaceControlFn = async (..._args: unknown[]) => ({
 });
 export const getEvidenceSummaryFn = async (..._args: unknown[]) => ({ groups: [], truncated: false });
 export const getSiteAuditFn = async (..._args: unknown[]) => null;
+export const getTrafficFn = async (..._args: unknown[]) => ({
+	site: "example.com",
+	gaReady: true,
+	ga: null,
+	gsc: null,
+	crawls: null,
+	cloudflare: null,
+	bing: null,
+});
+export const getConnectionsFn = async (..._args: unknown[]) => ({
+	browser: { online: false, profiles: [], selectedProfileId: null, extensionPath: "", version: "" },
+	beatapi: { configured: false, keyHint: "", model: "", researchOverride: "" },
+	runtime: { database: "ready", worker: "offline" },
+});
+export const getGaPropertiesFn = async (..._args: unknown[]) => [];
+export const getGscPropertiesFn = async (..._args: unknown[]) => [];
 
 export const refreshAnalysisFn = noWrite;
 export const analysisCommandFn = noWrite;
@@ -53,3 +69,23 @@ export const reviewContentDraftFn = noWrite;
 export const createContentDraftFn = noWrite;
 export const applyWorkspaceOperationFn = noWrite;
 export const runSiteAuditFn = noWrite;
+export const selectLocalWebsiteFn = noWrite;
+export const inspectBeatApiFn = noWrite;
+export const saveBeatApiFn = noWrite;
+export const disconnectBeatApiFn = noWrite;
+export const selectBrowserProfileFn = noWrite;
+export const connectGoogleFn = noWrite;
+export const connectGscFn = noWrite;
+export const syncGscFn = noWrite;
+export const inspectGscUrlFn = noWrite;
+export const disconnectGscFn = noWrite;
+export const connectGaFn = noWrite;
+export const syncGaFn = noWrite;
+export const disconnectGaFn = noWrite;
+export const importCrawlsFn = noWrite;
+export const connectCloudflareFn = noWrite;
+export const syncCloudflareFn = noWrite;
+export const disconnectCloudflareFn = noWrite;
+export const connectBingFn = noWrite;
+export const syncBingFn = noWrite;
+export const disconnectBingFn = noWrite;

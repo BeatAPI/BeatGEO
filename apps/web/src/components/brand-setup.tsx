@@ -1,3 +1,4 @@
+import { IconCheck } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
@@ -17,14 +18,20 @@ import {
 
 export function BrandSetup({
 	website,
+	sources,
 	actions,
 	monitoringActions,
 	connectedWebsite = false,
+	connectedSourcesCount = 0,
+	defaultStep = "website",
 }: {
 	website: ReactNode;
+	sources?: ReactNode;
 	actions?: ReactNode;
 	monitoringActions?: ReactNode;
 	connectedWebsite?: boolean;
+	connectedSourcesCount?: number;
+	defaultStep?: string;
 }) {
 	const t = useT();
 	const client = useQueryClient();
@@ -72,8 +79,8 @@ export function BrandSetup({
 
 	const hash = usePublicHash();
 	const navigate = useNavigate();
-	const steps = setupSteps(connectedWebsite, status.data);
-	const active = steps.some((step) => step.id === hash) ? hash : "website";
+	const steps = setupSteps(connectedWebsite, Boolean(sources), connectedSourcesCount, status.data);
+	const active = resolveActiveStep(steps, hash, defaultStep);
 	return (
 		<div className="mx-auto w-full max-w-6xl space-y-8">
 			<header className="flex flex-wrap items-start justify-between gap-4">
@@ -85,24 +92,12 @@ export function BrandSetup({
 				</div>
 				{actions}
 			</header>
-			<div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
-				<nav aria-label={t("Setup steps")} className="grid grid-cols-2 gap-2 lg:sticky lg:top-6 lg:grid-cols-1">
-					{steps.map((step, index) => (
-						<button
-							key={step.id}
-							type="button"
-							aria-current={active === step.id ? "step" : undefined}
-							onClick={() => void navigate({ hash: step.id, replace: true, resetScroll: false })}
-							className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${active === step.id ? "border-border bg-accent text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/50"}`}
-						>
-							<span className="pt-0.5 font-mono text-xs opacity-60">0{index + 1}</span>
-							<span className="space-y-1">
-								<span className="block text-sm font-medium">{t(step.title)}</span>
-								<span className="block text-xs leading-5 text-muted-foreground">{t(step.note)}</span>
-							</span>
-						</button>
-					))}
-				</nav>
+			<div className="grid items-start gap-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-10">
+				<SetupStepNav
+					steps={steps}
+					active={active}
+					onSelect={(id) => void navigate({ hash: id, replace: true, resetScroll: false })}
+				/>
 				<div className="min-w-0">
 					{status.error && (
 						<p role="alert" className="mb-4 text-sm text-destructive">
@@ -112,6 +107,11 @@ export function BrandSetup({
 					<div hidden={active !== "website"} className="space-y-6">
 						{website}
 					</div>
+					{sources && (
+						<div hidden={active !== "sources"} className="space-y-6">
+							{sources}
+						</div>
+					)}
 					<div hidden={active !== "browser"}>
 						<BrowserStep
 							browser={status.data?.browser}
@@ -401,23 +401,98 @@ function RuntimeStatus({ runtime }: { runtime?: Awaited<ReturnType<typeof getCon
 	);
 }
 
-function setupSteps(connectedWebsite: boolean, connections?: Awaited<ReturnType<typeof getConnectionsFn>>) {
-	return [
-		{ id: "website", title: "Website brand", note: connectedWebsite ? "Website added" : "Start with your domain" },
+function resolveActiveStep(steps: Array<{ id: string }>, hash: string, defaultStep: string) {
+	if (steps.some((step) => step.id === hash)) return hash;
+	return steps.some((step) => step.id === defaultStep) ? defaultStep : "website";
+}
+
+function SetupStepNav({
+	steps,
+	active,
+	onSelect,
+}: {
+	steps: ReturnType<typeof setupSteps>;
+	active: string;
+	onSelect: (id: string) => void;
+}) {
+	const t = useT();
+	return (
+		<nav aria-label={t("Setup steps")} className="grid grid-cols-2 gap-2 lg:sticky lg:top-6 lg:grid-cols-1">
+			{steps.map((step, index) => (
+				<button
+					key={step.id}
+					type="button"
+					aria-current={active === step.id ? "step" : undefined}
+					onClick={() => onSelect(step.id)}
+					className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${active === step.id ? "border-border bg-accent text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/50"}`}
+				>
+					<StepIndicator index={index} done={step.done} />
+					<span className="space-y-1 min-w-0">
+						<span className="block text-sm font-medium">{t(step.title)}</span>
+						<span className="block text-xs leading-5 text-muted-foreground">{t(step.note)}</span>
+					</span>
+				</button>
+			))}
+		</nav>
+	);
+}
+
+function StepIndicator({ index, done }: { index: number; done: boolean }) {
+	if (done) {
+		return (
+			<span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+				<IconCheck className="size-3" aria-hidden />
+			</span>
+		);
+	}
+	return (
+		<span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border font-mono text-[11px] opacity-70">
+			{index + 1}
+		</span>
+	);
+}
+
+function setupSteps(
+	connectedWebsite: boolean,
+	hasSources: boolean,
+	connectedSourcesCount: number,
+	connections?: Awaited<ReturnType<typeof getConnectionsFn>>,
+) {
+	const steps = [
+		{
+			id: "website",
+			title: "Website brand",
+			note: connectedWebsite ? "Website added" : "Start with your domain",
+			done: connectedWebsite,
+		},
+	];
+	if (hasSources) {
+		steps.push({
+			id: "sources",
+			title: "Data sources",
+			note: connectedSourcesCount > 0 ? "Sources connected" : "GSC, GA4, Bing & Cloudflare",
+			done: connectedSourcesCount > 0,
+		});
+	}
+	steps.push(
 		{
 			id: "browser",
 			title: "Browser",
 			note: connections?.browser.selectedProfileId ? "Chrome profile selected" : "Connect your Chrome",
+			done: Boolean(connections?.browser.selectedProfileId),
 		},
 		{
 			id: "research",
 			title: "API Key",
 			note: connections?.beatapi.configured ? "Shared key saved" : "For SEO and GEO research",
+			done: Boolean(connections?.beatapi.configured),
 		},
 		{
 			id: "monitoring",
 			title: "Continuous monitoring",
 			note: connections?.runtime.worker === "ready" ? "Worker ready" : "Check service health",
+			done: connections?.runtime.worker === "ready",
 		},
-	];
+	);
+	return steps;
 }

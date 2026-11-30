@@ -39,4 +39,10 @@ export const getRequestHeaders = () => ({});
 
 export const getRequest = () => ({ headers: new Headers() });
 
+export const getCookie = (..._args: unknown[]) => undefined;
+
+export const setCookie = (..._args: unknown[]) => undefined;
+
+export const deleteCookie = (..._args: unknown[]) => undefined;
+
 export default {};
