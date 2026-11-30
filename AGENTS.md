@@ -20,6 +20,8 @@ BeatGEO is an open-source AI visibility platform (Answer Engine Optimization): i
 
 Setup instructions are in `README.md` and `docs/self-hosting.md`.
 
+Desktop work is proposed in `docs/beat-geo/aeo-workbench-design.md` (paired with `docs/beat-geo/aeo-theory-and-skills.md`): a left-side ACP/CLI Agent workbench, a right-side split-pane workspace with a dual-mode embedded Chromium browser (`WebContentsView`), Query Fan-out studio, low-traffic outlier site teardown lab, and scheduled monitoring dashboard backed by existing PostgreSQL + `pg-boss` + MCP services. Keep the existing local installation and data intact until desktop implementation is explicitly approved.
+
 ## Commands
 
 - `pnpm dev` — all dev servers (turbo)
