@@ -49,12 +49,12 @@
     "test:local:browser": "node scripts/test-local-ui.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@changesets/cli": "^3.0.3",
-    "knip": "^6.39.0",
-    "tsx": "^4.23.15",
-    "turbo": "^2.11.7",
-    "typescript": "^7.0.2"
+    "@biomejs/biome": "2.6.11",
+    "@changesets/cli": "^3.2.0",
+    "knip": "^6.57.0",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@beatapi/beat-browser": "github:BeatAPI/BeatBrowser#5bb14965b8127ca2eb45d1d8e2496db0bd21daed",
