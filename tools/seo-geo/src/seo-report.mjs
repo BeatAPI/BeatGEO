@@ -30,7 +30,7 @@ export function seoReportBlocks(s,lang='en',{standalone=false,geo=null}={}) {
   const blocks=[{t:standalone?'h1':'h2',text:t('SEO & GEO · search research','SEO & GEO · 搜索研究')}];
   if(s.synthetic) blocks.push({t:'note',text:t('SYNTHETIC SEO DATA — illustrative fixtures, not live measurements.','合成 SEO 演示数据，不是真实接口实测。')});
   blocks.push({t:'p',text:t('Search estimates, AI answer samples, GA4 visits and crawl observations are separate evidence sources. No combined score or causal attribution. Missing values are unknown, not zero.','搜索估算、AI 回答采样、GA4 访问与爬虫观察分别呈现，不合成总分，不推断因果。缺失值显示未知，不填成零。')},
-    {t:'meta',items:[{label:t('Site','站点'),value:s.site},{label:t('Source','来源'),value:'BeatAPI SEO API · https://docs.beatapi.io/zh/seo'},
+    {t:'meta',items:[{label:t('Site','站点'),value:s.site},{label:t('Source','来源'),value:'BeatAPI SEO API · https://beatapi.io/zh/docs/seo'},
       {label:t('Refresh','刷新'),value:t('Saved snapshot; reopening this report makes no requests.','已保存快照；重新打开报告不发起接口请求。')},
       {label:t('Recorded charges (USD)','已记录费用（美元）'),value:s.actualUsd ?? s.records.reduce((n,r)=>n+(r.actualUsd??0),0)},
       {label:t('Unknown charges','费用未确认的请求'),value:s.records.filter(r=>r.actualUsd===undefined).length} ]});

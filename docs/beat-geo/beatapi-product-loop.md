@@ -109,6 +109,6 @@ SEO/AEO/GEO 共用的是“发现需求 → 建立事实和内容 → 分发/可
 
 ## 核验来源
 
-- [BeatAPI Web Search 文档](https://docs.beatapi.io/web-search)：Search / Read / Map / Research 契约。文档存在不等于本轮持真实 key 实调成功。
+- [BeatAPI Web Search 文档](https://beatapi.io/docs/web-search)：Search / Read / Map / Research 契约。文档存在不等于本轮持真实 key 实调成功。
 - [BeatGEO 许可证](../../LICENSE.md)、[MIT 原文](https://opensource.org/license/mit)。
 - 2026-10-15 公开 capability search 可发现 `data:web.search`；SEO 目录检索未找到对应专用入口，用户进一步确认 SEO 尚未接入。精确模型权限与费用以具体 key 的实际结果为准。

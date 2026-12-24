@@ -1,6 +1,6 @@
 # BeatGEO SEO & GEO integration
 
-Implemented 2026-10-31. Provider contract and price reference: https://docs.beatapi.io/zh/seo (prices checked 2026-10-31). The implementation is a local Node.js browser workbench + CLI + self-contained HTML/Markdown reports, not a hosted SaaS. See `references/workbench.md` for the browser interface. No live SEO endpoint calls or actual billing checks were performed during development.
+Implemented 2026-10-31. Provider contract and price reference: https://beatapi.io/zh/docs/seo (prices checked 2026-10-31). The implementation is a local Node.js browser workbench + CLI + self-contained HTML/Markdown reports, not a hosted SaaS. See `references/workbench.md` for the browser interface. No live SEO endpoint calls or actual billing checks were performed during development.
 
 ## User workflow
 
