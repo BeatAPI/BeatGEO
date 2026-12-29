@@ -138,3 +138,5 @@ The main service protects every SEO asset, mutation and report with local authen
 Brand reports default to `~/.beat-geo/seo/`; set `BEAT_GEO_SEO_DATA_DIR` for a dedicated storage directory. Import an old standalone snapshot into its matching brand. Synthetic reports cannot add prompts to real monitoring. The legacy standalone CLI/UI remains available through `pnpm seo:standalone` for offline development; it is separate from the unified product connection.
 
 [User guide](tools/seo-geo/references/workbench.md). `pnpm test:seo` and `pnpm test:seo:browser` use synthetic data and mocked HTTP; live provider billing remains unverified.
+
+[MAGI-2.5 API preview](https://beatapi.io/magi-2-5-api) · [Creator examples and viewing notes](https://github.com/BeatAPI/awesome-magi-2-5-prompts)
