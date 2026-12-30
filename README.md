@@ -142,3 +142,5 @@ Brand reports default to `~/.beat-geo/seo/`; set `BEAT_GEO_SEO_DATA_DIR` for a d
 [User guide](tools/seo-geo/references/workbench.md). `pnpm test:seo` and `pnpm test:seo:browser` use synthetic data and mocked HTTP; live provider billing remains unverified.
 
 [MAGI-2.5 API preview](https://beatapi.io/magi-2-5-api) · [Creator examples and viewing notes](https://github.com/BeatAPI/awesome-magi-2-5-prompts)
+
+[Qwen-Image-3.5 prompt studies](https://github.com/BeatAPI/awesome-qwen-image-3-5-prompts) · [BeatAPI’s current Qwen-Image-2.1 comparison workflow](https://beatapi.io/qwen-image-2-1-api)
