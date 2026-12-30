@@ -2,6 +2,8 @@
 
 # BeatGEO
 
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 English · [简体中文](README.zh-CN.md)
 
 **The open-source Profound alternative for GEO & AEO.**
